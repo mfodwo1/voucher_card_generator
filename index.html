@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voucher Card Generator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+
+    <header class="topbar no-print">
+      <h1>Voucher Card Generator</h1>
+      <p class="subtitle">Upload an Excel or CSV file, pick the voucher column, and print or export a PDF of ready-to-cut cards.</p>
+    </header>
+
+    <section class="panel no-print" id="setupPanel">
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" hidden />
+        <div class="dropzone-inner">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M12 16V4M12 4L7 9M12 4l5 5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <p><strong>Click to upload</strong> or drag a CSV / Excel file here</p>
+          <p class="hint">.csv, .xlsx, .xls</p>
+        </div>
+      </div>
+
+      <div id="fileInfo" class="file-info hidden"></div>
+
+      <div id="controls" class="controls hidden">
+        <div class="control-group checkbox-group">
+          <label><input type="checkbox" id="hasHeaders" checked /> File has a header row</label>
+        </div>
+
+        <div class="control-group">
+          <label for="columnSelect">Voucher column</label>
+          <select id="columnSelect"></select>
+        </div>
+
+        <div class="control-group">
+          <label for="titleInput">Voucher title (optional)</label>
+          <input type="text" id="titleInput" placeholder="e.g. WiFi Voucher" />
+        </div>
+
+        <div class="control-group">
+          <label for="priceInput">Price (optional)</label>
+          <div class="price-input-wrap">
+            <span class="price-prefix">GH₵</span>
+            <input type="text" id="priceInput" inputmode="decimal" placeholder="e.g. 5.00" />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="durationInput">Duration (optional)</label>
+          <input type="text" id="durationInput" placeholder="e.g. Valid for 24 hours" />
+        </div>
+
+        <div class="control-group">
+          <label for="perRow">Cards per row</label>
+          <select id="perRow">
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="cardSize">Card height</label>
+          <select id="cardSize">
+            <option value="compact">Compact</option>
+            <option value="normal" selected>Normal</option>
+            <option value="tall">Tall</option>
+          </select>
+        </div>
+
+        <div class="control-group checkbox-group">
+          <label><input type="checkbox" id="showExtraCols" /> Show other columns on card</label>
+        </div>
+
+        <div class="control-group">
+          <label for="pdfFilenameInput">PDF file name (optional)</label>
+          <div class="price-input-wrap">
+            <input type="text" id="pdfFilenameInput" placeholder="vouchers" />
+            <span class="price-suffix">.pdf</span>
+          </div>
+        </div>
+
+        <div class="control-group actions">
+          <button id="printBtn" class="btn btn-primary">🖨️ Print</button>
+          <button id="pdfBtn" class="btn btn-secondary">⬇️ Download PDF</button>
+          <button id="resetBtn" class="btn btn-ghost">Start over</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="cardArea" class="card-area hidden">
+      <div id="cardGrid" class="card-grid"></div>
+    </section>
+
+    <div id="emptyState" class="empty-state">
+      <p>No data loaded yet. Upload a file above to generate voucher cards.</p>
+    </div>
+
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
+    integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA=="
+    crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
+    integrity="sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA=="
+    crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="app.js"></script>
+</body>
+</html>
