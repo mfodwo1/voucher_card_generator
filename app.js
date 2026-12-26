@@ -11,6 +11,8 @@
   const perRowSelect = document.getElementById('perRow');
   const cardSizeSelect = document.getElementById('cardSize');
   const showExtraColsCheckbox = document.getElementById('showExtraCols');
+  const numberVouchersCheckbox = document.getElementById('numberVouchers');
+  const pageNumbersCheckbox = document.getElementById('pageNumbers');
   const pdfFilenameInput = document.getElementById('pdfFilenameInput');
   const cardArea = document.getElementById('cardArea');
   const cardGrid = document.getElementById('cardGrid');
@@ -34,6 +36,8 @@
       if (prefs.title) titleInput.value = prefs.title;
       if (prefs.price) priceInput.value = prefs.price;
       if (prefs.duration) durationInput.value = prefs.duration;
+      if (typeof prefs.numberVouchers === 'boolean') numberVouchersCheckbox.checked = prefs.numberVouchers;
+      if (typeof prefs.pageNumbers === 'boolean') pageNumbersCheckbox.checked = prefs.pageNumbers;
     } catch (err) {
       console.warn('Could not load saved preferences', err);
     }
@@ -45,6 +49,8 @@
         title: titleInput.value.trim(),
         price: priceInput.value.trim(),
         duration: durationInput.value.trim(),
+        numberVouchers: numberVouchersCheckbox.checked,
+        pageNumbers: pageNumbersCheckbox.checked,
       }));
     } catch (err) {
       console.warn('Could not save preferences', err);
@@ -161,6 +167,7 @@
     const perRow = perRowSelect.value;
     const size = cardSizeSelect.value;
     const showExtra = showExtraColsCheckbox.checked;
+    const numbered = numberVouchersCheckbox.checked;
 
     cardGrid.style.setProperty('--per-row', perRow);
     cardArea.dataset.size = size;
@@ -169,7 +176,7 @@
       .map((h, i) => ({ h, i }))
       .filter(({ i }) => i !== colIndex);
 
-    const html = rows.map(row => {
+    const html = rows.map((row, index) => {
       const code = row[colIndex] != null ? String(row[colIndex]) : '';
       let extraHtml = '';
       if (showExtra && extraHeaders.length) {
@@ -183,13 +190,61 @@
       const titleHtml = title ? `<p class="card-title">${escapeHtml(title)}</p>` : '';
       const priceHtml = price ? `<p class="card-price">${escapeHtml(price)}</p>` : '';
       const durationHtml = duration ? `<p class="card-duration">${escapeHtml(duration)}</p>` : '';
-      return `<div class="voucher-card">${titleHtml}<p class="card-code">${escapeHtml(code)}</p>${priceHtml}${durationHtml}${extraHtml}</div>`;
+      const numberHtml = numbered ? `<span class="card-number">${index + 1}</span>` : '';
+      return `<div class="voucher-card">${numberHtml}${titleHtml}<p class="card-code">${escapeHtml(code)}</p>${priceHtml}${durationHtml}${extraHtml}</div>`;
     }).join('');
 
     cardGrid.innerHTML = html;
     cardArea.classList.remove('hidden');
+    fitCardText();
     savePrefs();
   }
+
+  // Card text must never wrap: shrink any line that is too wide for the card.
+  // Sizes are written as min(<base>px, <n>cqw) so a line that was shrunk stays
+  // shrunk by the same proportion if the card is laid out at another width
+  // (print is wider than the on-screen preview), and never grows past the
+  // size the stylesheet asked for.
+  // Reads and writes are batched into three passes (clear → measure → apply)
+  // so the whole grid costs one layout instead of one per line.
+  const MIN_FONT_PX = 5;
+
+  function fitCardText() {
+    const cards = cardGrid.querySelectorAll('.voucher-card');
+    if (!cards.length) return;
+
+    const lineEls = cardGrid.querySelectorAll('.voucher-card p');
+    lineEls.forEach(el => { el.style.fontSize = ''; });
+
+    const sample = cards[0];
+    const sampleStyle = getComputedStyle(sample);
+    const innerWidth = sample.clientWidth
+      - parseFloat(sampleStyle.paddingLeft)
+      - parseFloat(sampleStyle.paddingRight);
+    if (!(innerWidth > 0)) return;
+
+    const measured = [];
+    lineEls.forEach(el => {
+      measured.push({
+        el,
+        basePx: parseFloat(getComputedStyle(el).fontSize),
+        width: el.getBoundingClientRect().width,
+      });
+    });
+
+    measured.forEach(({ el, basePx, width }) => {
+      if (!width || width <= innerWidth) return;
+      const fittedPx = Math.max(MIN_FONT_PX, basePx * (innerWidth / width));
+      const cqw = (fittedPx / innerWidth) * 100;
+      el.style.fontSize = `min(${basePx.toFixed(2)}px, ${cqw.toFixed(3)}cqw)`;
+    });
+  }
+
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(fitCardText, 150);
+  });
 
   // --- File input wiring ---
   dropzone.addEventListener('click', () => fileInput.click());
@@ -215,6 +270,8 @@
   perRowSelect.addEventListener('change', renderCards);
   cardSizeSelect.addEventListener('change', renderCards);
   showExtraColsCheckbox.addEventListener('change', renderCards);
+  numberVouchersCheckbox.addEventListener('change', renderCards);
+  pageNumbersCheckbox.addEventListener('change', savePrefs);
   resetBtn.addEventListener('click', resetState);
 
   // --- Print ---
@@ -235,9 +292,9 @@
   // at 96dpi, converted to mm) with tight padding/gaps — not padded further,
   // since the CSS values already are the real rendered box heights.
   const CARD_SIZE_SPEC = {
-    compact: { minHeightMm: 31.75, padXMm: 2.6, padYMm: 2.1, gapMm: 0, lineSpacing: 1 },
-    normal: { minHeightMm: 42.3, padXMm: 4.2, padYMm: 3.7, gapMm: 0.5, lineSpacing: 1 },
-    tall: { minHeightMm: 58.2, padXMm: 5.8, padYMm: 7.9, gapMm: 2.6, lineSpacing: 1.15 },
+    compact: { minHeightMm: 31.75, padXMm: 2.6, padYMm: 1.1, gapMm: 0, lineSpacing: 1 },
+    normal: { minHeightMm: 42.3, padXMm: 4.2, padYMm: 2.1, gapMm: 0.5, lineSpacing: 1 },
+    tall: { minHeightMm: 58.2, padXMm: 5.8, padYMm: 4.8, gapMm: 2.6, lineSpacing: 1.15 },
   };
 
   // Cedi sign (U+20B5) has no glyph in jsPDF's standard WinAnsi fonts, so
@@ -280,8 +337,11 @@
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
       const margin = 10;
+      const withPageNumbers = pageNumbersCheckbox.checked;
+      const numberVouchers = numberVouchersCheckbox.checked;
+      const footerMm = withPageNumbers ? 6 : 0;
       const contentWidth = pageWidth - margin * 2;
-      const contentHeight = pageHeight - margin * 2;
+      const contentHeight = pageHeight - margin * 2 - footerMm;
 
       const colIndex = Number(columnSelect.value);
       const perRow = Number(perRowSelect.value);
@@ -309,14 +369,38 @@
 
       pdf.setFont('helvetica', 'bold');
       const perCardLines = rows.map(row => buildCardLines(row, colIndex, extraHeaders, opts));
-      let cardHeight = spec.minHeightMm;
+
+      // The tallest card's text plus its vertical padding — the absolute
+      // floor below which a card would clip its own content.
+      let textFloor = 0;
       perCardLines.forEach(lines => {
-        const textHeight = measureLineHeight(lines);
-        cardHeight = Math.max(cardHeight, textHeight + spec.padYMm * 2);
+        textFloor = Math.max(textFloor, measureLineHeight(lines) + spec.padYMm * 2);
       });
 
-      const rowsPerPage = Math.max(1, Math.floor(contentHeight / cardHeight));
+      let cardHeight = Math.max(spec.minHeightMm, textFloor);
+      // Page balancing may trim the card height, but only so far: never into
+      // the text, and never more than SHRINK_LIMIT below the chosen preset,
+      // so a long job still looks like the card size the user picked.
+      const SHRINK_LIMIT = 0.12;
+      const minCardHeight = Math.max(textFloor, cardHeight * (1 - SHRINK_LIMIT));
+      let rowsPerPage = Math.max(1, Math.floor(contentHeight / cardHeight));
       const totalCardRows = Math.ceil(rows.length / perRow);
+
+      // Avoid a page holding only a stray row or two: if trimming the card
+      // height (never below minCardHeight) lets the whole job fit in fewer
+      // pages, do it. 100 compact cards at 4/row is 25 rows, which would
+      // otherwise land 8+8+8+1 across four pages; this packs it as 9+9+7.
+      let pageCount = Math.ceil(totalCardRows / rowsPerPage);
+      while (pageCount > 1) {
+        const targetRowsPerPage = Math.ceil(totalCardRows / (pageCount - 1));
+        const neededHeight = contentHeight / targetRowsPerPage;
+        if (neededHeight < minCardHeight) break;
+        cardHeight = Math.min(cardHeight, neededHeight);
+        rowsPerPage = Math.max(1, Math.floor(contentHeight / cardHeight));
+        const nextPageCount = Math.ceil(totalCardRows / rowsPerPage);
+        if (nextPageCount >= pageCount) break;
+        pageCount = nextPageCount;
+      }
 
       pdf.setLineDashPattern([0.6, 0.6], 0);
       pdf.setDrawColor(20, 20, 20);
@@ -342,6 +426,12 @@
           pdf.line(x + cardWidth, y, x + cardWidth, y + cardHeight);
           pdf.line(x, y + cardHeight, x + cardWidth, y + cardHeight);
 
+          if (numberVouchers) {
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(7);
+            pdf.text(String(idx + 1), x + 1.8, y + 3.4);
+          }
+
           const textHeight = measureLineHeight(lines);
           let cursorY = y + (cardHeight - textHeight) / 2;
           const centerX = x + cardWidth / 2;
@@ -352,13 +442,29 @@
             pdf.setFontSize(line.sizePt);
             const text = line.upper ? line.text.toUpperCase() : line.text;
             const maxWidth = cardWidth - spec.padXMm * 2;
-            const wrapped = pdf.splitTextToSize(text, maxWidth);
-            wrapped.forEach(w => {
-              cursorY += lineHeightMm;
-              pdf.text(w, centerX, cursorY - lineHeightMm * 0.22, { align: 'center' });
-            });
+
+            // Shrink to fit rather than wrap. lineHeightMm stays based on the
+            // stylesheet size so every card keeps the same uniform height.
+            const textWidth = pdf.getTextWidth(text);
+            if (textWidth > maxWidth && textWidth > 0) {
+              pdf.setFontSize(Math.max(4, line.sizePt * (maxWidth / textWidth)));
+            }
+
+            cursorY += lineHeightMm;
+            pdf.text(text, centerX, cursorY - lineHeightMm * 0.22, { align: 'center' });
             cursorY += spec.gapMm;
           });
+        }
+      }
+
+      if (withPageNumbers) {
+        const totalPages = pdf.getNumberOfPages();
+        for (let page = 1; page <= totalPages; page++) {
+          pdf.setPage(page);
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(9);
+          pdf.setTextColor(90, 90, 90);
+          pdf.text(`Page ${page} of ${totalPages}`, pageWidth / 2, pageHeight - margin / 2, { align: 'center' });
         }
       }
 

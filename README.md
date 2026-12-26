@@ -30,6 +30,9 @@ Vercel dashboard — `vercel.json` is already configured.
    codes from the "Voucher column" dropdown (auto-guessed by header name).
 3. Optionally set a heading, cards-per-row, card height, and whether to show
    the other columns as small print on each card.
+4. Tick **Number the vouchers** to print a sequential number in the corner of
+   every card, and **Add page numbers** to stamp "Page X of Y" at the bottom of
+   each page of the exported PDF.
 4. Click **Print** to print directly, or **Download PDF** to export an A4 PDF
    of the card grid.
 
