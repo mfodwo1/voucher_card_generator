@@ -63,6 +63,7 @@
     rawSheetRows = [];
     currentFileName = '';
     fileInput.value = '';
+    pdfFilenameInput.placeholder = 'vouchers';
     fileInfo.classList.add('hidden');
     controls.classList.add('hidden');
     cardArea.classList.add('hidden');
@@ -132,6 +133,7 @@
 
     fileInfo.textContent = `${fileName} — ${rows.length} record${rows.length === 1 ? '' : 's'}, ${headers.length} column${headers.length === 1 ? '' : 's'}`;
     fileInfo.classList.remove('hidden');
+    pdfFilenameInput.placeholder = defaultPdfFilename();
 
     const previousColIndex = columnSelect.value;
     columnSelect.innerHTML = headers
@@ -277,10 +279,20 @@
   // --- Print ---
   printBtn.addEventListener('click', () => window.print());
 
+  function sanitizeFilename(name) {
+    return name.replace(/[\\/:*?"<>|]/g, '').trim();
+  }
+
+  // Name from the uploaded file (minus its extension) when the user hasn't
+  // typed one, so "wifi-batch-7.xlsx" downloads as "wifi-batch-7.pdf".
+  function defaultPdfFilename() {
+    const base = currentFileName.replace(/\.(csv|xlsx|xls)$/i, '');
+    return sanitizeFilename(base) || 'vouchers';
+  }
+
   function getPdfFilename() {
-    const raw = pdfFilenameInput.value.trim().replace(/\.pdf$/i, '');
-    const sanitized = raw.replace(/[\\/:*?"<>|]/g, '').trim();
-    return sanitized || 'vouchers';
+    const typed = sanitizeFilename(pdfFilenameInput.value.trim().replace(/\.pdf$/i, ''));
+    return typed || defaultPdfFilename();
   }
 
   // --- Download as PDF ---
